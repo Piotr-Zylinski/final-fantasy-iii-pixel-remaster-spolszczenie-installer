@@ -2,8 +2,9 @@
 ;  FINAL FANTASY III Pixel Remaster - Spolszczenie (instalator Inno Setup 7)
 ;  Autor: Piopal (Piotr-Zylinski). Kod na licencji MIT.
 ;  Wariant angielski: spolszczenie zastępuje język English gry.
+;  Aktualizuje wersje 1.0 bez odinstalowywania.
 ;  Kompilacja: "C:\Program Files\Inno Setup 7\ISCC.exe" FF3PR_Instalator.iss
-;  (obok skryptu folder "pliki" z 10 plikami spolszczenia - patrz README).
+;  (obok skryptu folder "pliki" z 11 plikami spolszczenia - patrz README).
 ;  Zapisz jako UTF-8 z BOM.
 ; =====================================================================
 
@@ -15,7 +16,8 @@
 #define TextBundle    "message_assets_all_07fb59bf9938266640c0a811664e1596.bundle"
 #define MissBundle    "miss_sprite_assets_all_bfad4e62c8010fe65066042f5e85ad90.bundle"
 #define HitBundle     "hit_sprite_assets_all_6380dd1917bb4b39bda7a83852ce0447.bundle"
-#define ModVersion    "1.0"
+#define EndBundle     "end_roll_assets_all_6f8c60615093ef12e5fefb7eb593c683.bundle"
+#define ModVersion    "1.1"
 #define Prefix        "FF3PR"
 
 [Setup]
@@ -65,6 +67,7 @@ Source: "pliki\catalog.json"; DestDir: "{app}\{#DataDir}\StreamingAssets\aa"; Fl
 Source: "pliki\StandaloneWindows64\{#TextBundle}"; DestDir: "{app}\{#DataDir}\StreamingAssets\aa\StandaloneWindows64"; Flags: ignoreversion uninsneveruninstall
 Source: "pliki\StandaloneWindows64\{#MissBundle}"; DestDir: "{app}\{#DataDir}\StreamingAssets\aa\StandaloneWindows64"; Flags: ignoreversion uninsneveruninstall
 Source: "pliki\StandaloneWindows64\{#HitBundle}"; DestDir: "{app}\{#DataDir}\StreamingAssets\aa\StandaloneWindows64"; Flags: ignoreversion uninsneveruninstall
+Source: "pliki\StandaloneWindows64\{#EndBundle}"; DestDir: "{app}\{#DataDir}\StreamingAssets\aa\StandaloneWindows64"; Flags: ignoreversion uninsneveruninstall
 Source: "pliki\font_de.bundle"; DestDir: "{app}\{#DataDir}\StreamingAssets"; Flags: ignoreversion uninsneveruninstall
 Source: "pliki\font_en.bundle"; DestDir: "{app}\{#DataDir}\StreamingAssets"; Flags: ignoreversion uninsneveruninstall
 Source: "pliki\font_es.bundle"; DestDir: "{app}\{#DataDir}\StreamingAssets"; Flags: ignoreversion uninsneveruninstall
@@ -89,17 +92,18 @@ var
   SA: String;
 begin
   SA := '{#DataDir}\StreamingAssets\';
-  SetArrayLength(Result, 10);
+  SetArrayLength(Result, 11);
   Result[0] := SA + 'aa\catalog.json';
   Result[1] := SA + 'aa\StandaloneWindows64\{#TextBundle}';
   Result[2] := SA + 'aa\StandaloneWindows64\{#MissBundle}';
   Result[3] := SA + 'aa\StandaloneWindows64\{#HitBundle}';
-  Result[4] := SA + 'font_de.bundle';
-  Result[5] := SA + 'font_en.bundle';
-  Result[6] := SA + 'font_es.bundle';
-  Result[7] := SA + 'font_fr.bundle';
-  Result[8] := SA + 'font_it.bundle';
-  Result[9] := SA + 'font_pt.bundle';
+  Result[4] := SA + 'aa\StandaloneWindows64\{#EndBundle}';
+  Result[5] := SA + 'font_de.bundle';
+  Result[6] := SA + 'font_en.bundle';
+  Result[7] := SA + 'font_es.bundle';
+  Result[8] := SA + 'font_fr.bundle';
+  Result[9] := SA + 'font_it.bundle';
+  Result[10] := SA + 'font_pt.bundle';
 end;
 
 { ---------- wykrywanie folderu gry ---------- }
@@ -245,10 +249,22 @@ begin
   ScanButton.OnClick := @ScanButtonClick;
 end;
 
-{ ---------- walidacja folderu i ponowna instalacja ---------- }
+{ ---------- wersja zainstalowanego spolszczenia (wpis deinstalatora Inno) ---------- }
+function InstalledVersion(): String;
+var
+  Key: String;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#Prefix}_Spolszczenie_PL_is1';
+  Result := '';
+  if not RegQueryStringValue(HKLM64, Key, 'DisplayVersion', Result) then
+    if not RegQueryStringValue(HKLM32, Key, 'DisplayVersion', Result) then
+      Result := '';
+end;
+
+{ ---------- walidacja folderu, aktualizacja i ponowna instalacja ---------- }
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
-  Dir: String;
+  Dir, Ver: String;
 begin
   Result := True;
   if CurPageID = wpSelectDir then
@@ -263,9 +279,15 @@ begin
       Exit;
     end;
     if FileExists(AddBackslash(Dir) + '{#DataDir}\StreamingAssets\aa\catalog.json.bak') then
-      if MsgBox('Spolszczenie zostało już zainstalowane w tej lokalizacji.' + #13#10 +
+    begin
+      Ver := InstalledVersion();
+      if (Ver <> '') and (Ver <> '{#ModVersion}') then
+        MsgBox('Wykryto spolszczenie w wersji ' + Ver + '.' + #13#10 +
+               'Zostanie zaktualizowane do wersji {#ModVersion}; kopie oryginalnych plików gry zostaną zachowane.', mbInformation, MB_OK)
+      else if MsgBox('Spolszczenie zostało już zainstalowane w tej lokalizacji.' + #13#10 +
                 'Czy chcesz zainstalować je ponownie?', mbConfirmation, MB_YESNO) = IDNO then
-        Result := False;
+          Result := False;
+    end;
   end;
 end;
 
